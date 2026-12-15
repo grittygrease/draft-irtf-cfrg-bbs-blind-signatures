@@ -198,7 +198,7 @@ This document makes use of various operations defined by the BBS Signature Schem
 
 # Sigma Protocol Operations {#sigma-protocol-operations}
 
-The commitment proof and the presentation proof are Sigma protocols for linear relations, as defined in [@!I-D.irtf-cfrg-sigma-protocols], made non-interactive with the Fiat-Shamir transformation of [@!I-D.irtf-cfrg-fiat-shamir]. All proofs use the compact NARG string format and the `sigma-proofs_Shake128_BLS12381` ciphersuite ([@!I-D.irtf-cfrg-sigma-protocols, section 8]), for both BBS ciphersuites. Implementations of the BLS12-381-SHA-256 ciphersuite therefore also need SHAKE128. The operations and definitions used are the following:
+The commitment proof and the presentation proof are Sigma protocols for linear relations, as defined in [@!I-D.irtf-cfrg-sigma-protocols], made non-interactive with the Fiat-Shamir transformation of [@!I-D.irtf-cfrg-fiat-shamir]. All proofs use the compact NARG string format and the sigma-protocols ciphersuite that the BBS ciphersuite in use specifies (see (#ciphersuites)). For both ciphersuites defined in this document that is `sigma-proofs_Shake128_BLS12381` ([@!I-D.irtf-cfrg-sigma-protocols, section 8]), so implementations of `BBS_BLS12381G1_XMD:SHA-256_SSWU_RO_SIGMA-SHAKE128_` also need SHAKE128. The operations and definitions used are the following:
 
 - Relation notation (`Relation Name(...)`, `Witness:`, `Equations:`) and the AND composition of relations: defined in [@!I-D.irtf-cfrg-sigma-protocols, section 3.4].
 - `ValidateInstance`: defined in [@!I-D.irtf-cfrg-sigma-protocols, section 3.5].
@@ -1351,7 +1351,16 @@ One natural use case for the blind signatures extension of the BBS scheme is key
 
 # Ciphersuites
 
-This document uses the `BBS_BLS12381G1_XOF:SHAKE-256_SSWU_RO_` and `BBS_BLS12381G1_XMD:SHA-256_SSWU_RO_` defined in [@!I-D.irtf-cfrg-bbs-signatures, section 7.2.1] and [@!I-D.irtf-cfrg-bbs-signatures, section 7.2.2] correspondingly.
+This document defines two ciphersuites, following the rules for new ciphersuites of [@!I-D.irtf-cfrg-bbs-signatures]. Both use the BLS12-381 curve and take every parameter of the `BLS12-381-SHA-256` ciphersuite of [@!I-D.irtf-cfrg-bbs-signatures] except those listed below. Their proofs use the operations of (#sigma-protocol-operations) with the sigma-protocols ciphersuite `sigma-proofs_Shake128_BLS12381`.
+
+- `BBS_BLS12381G1_XMD:SHA-256_SSWU_RO_SIGMA-SHAKE128_`: `ciphersuite_id` is that string, and `hash_to_curve_suite` is `BLS12381G1_XMD:SHA-256_SSWU_RO_` of [@!RFC9380].
+- `BBS_BLS12381G1_XOF:SHAKE-256_SSWU_RO_SIGMA-SHAKE128_`: `ciphersuite_id` is that string, `hash_to_curve_suite` is `BLS12381G1_XOF:SHAKE-256_SSWU_RO_` defined in (#bls12-381-g1), and `expand_message` is `expand_message_xof` with SHAKE-256.
+
+Editor's note: the estimated security level `k` of each ciphersuite, and the method used to estimate it, are to be stated.
+
+Editor's note: the identifiers change `P1` and the generators, so the test vectors in (#test-vectors) are to be regenerated for them.
+
+Editor's note: whether this document also supports the `BBS_BLS12381G1_XMD:SHA-256_SSWU_RO_` ciphersuite of [@!I-D.irtf-cfrg-bbs-signatures], with proofs compatible with earlier versions of this document, or supports it only for signing and verification, is open.
 
 # Test Vectors
 
@@ -2814,6 +2823,62 @@ proof = {{ $proofFixtures.bls12-381-shake-256.proof011.proof }}
 This document does not make any requests of IANA.
 
 {backmatter}
+
+# BLS12-381 hash\_to\_curve Definition Using SHAKE-256
+
+The following defines a hash\_to\_curve suite [@!RFC9380] for the BLS12-381 curve for both the G1 and G2 subgroups using the extendable output function (xof) of SHAKE-256 as per the guidance defined in section 8.9 of [@!RFC9380].
+
+Note the notation used in the below definitions is sourced from [@!RFC9380].
+
+## BLS12-381 G1
+
+The suite of `BLS12381G1_XOF:SHAKE-256_SSWU_RO_` is defined as follows:
+
+```
+* encoding type: hash_to_curve (Section 3 of
+                 RFC 9380)
+
+* E: y^2 = x^3 + 4
+
+* p: 0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f624
+     1eabfffeb153ffffb9feffffffffaaab
+
+* r: 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001
+
+* m: 1
+
+* k: 128
+
+* expand_message: expand_message_xof (Section 5.3.2 of
+                  RFC 9380)
+
+* hash: SHAKE-256
+
+* L: 64
+
+* f: Simplified SWU for AB == 0 (Section 6.6.3 of
+     RFC 9380)
+
+* Z: 11
+
+*  E': y'^2 = x'^3 + A' * x' + B', where
+
+      -  A' = 0x144698a3b8e9433d693a02c96d4982b0ea985383ee66a8d8e8981aef
+                d881ac98936f8da0e0f97f5cf428082d584c1d
+
+      -  B' = 0x12e2908d11688030018b12e8753eee3b2016c1f0f24f4070a0b9c14f
+                cef35ef55a23215a316ceaa5d1cc48e98e172be0
+
+*  iso_map: the 11-isogeny map from E' to E given in Appendix E.2 of
+            RFC 9380
+
+*  h_eff: 0xd201000000010001
+```
+
+Note that the `h_eff` values for this suite are copied from that defined for the `BLS12381G1_XMD:SHA-256_SSWU_RO_` suite defined in section 8.8.1 of [@!RFC9380].
+
+An optimized example implementation of the Simplified SWU mapping to the curve E' isogenous to BLS12-381 G1 is given in Appendix F.2 [@!RFC9380].
+
 
 # Acknowledgements
 
